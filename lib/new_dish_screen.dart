@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'db_helper.dart';
 import 'dish.dart';
 
-/// Add a new dish (food == null) or edit an existing one.
+/// Add a new dish (food == null) or edit an existing one (food != null).
 /// Pops with `true` when a dish was saved so the menu can reload.
 class NewDishScreen extends StatefulWidget {
   final Dish? food;
@@ -55,8 +55,12 @@ class _NewDishScreenState extends State<NewDishScreen> {
     final food = Dish(
       id: existing?.id,
       name: name,
+      // The guard above proved the parse succeeded, but Dart cannot promote a
+      // local from a check on a different variable, so the ! is still needed.
       cost: cost!,
       description: _descController.text.trim(),
+      // There is no image picker. An edit keeps its icon, a new dish stays empty
+      // and the menu draws a fallback icon for it.
       image: existing?.image ?? '',
     );
     if (_isEdit) {
@@ -79,18 +83,18 @@ class _NewDishScreenState extends State<NewDishScreen> {
             controller: _nameController,
             decoration: InputDecoration(
               labelText: 'Name',
-              border: const OutlineInputBorder(),
               errorText: _nameError,
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _costController,
+            // Decimal keypad. Pasted text bypasses it, so _save still parses
+            // and validates what ends up in the controller.
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: 'Cost',
               prefixText: '\$ ',
-              border: const OutlineInputBorder(),
               errorText: _costError,
             ),
           ),
@@ -101,7 +105,6 @@ class _NewDishScreenState extends State<NewDishScreen> {
             maxLines: null,
             decoration: const InputDecoration(
               labelText: 'Description',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 24),

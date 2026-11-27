@@ -2,7 +2,7 @@
 
 /// A single dish on the Reclamation menu (one row of the food_items table).
 class Dish {
-  final int? id;
+  final int? id; // null for a new dish; SQLite assigns it on insert
   final String name;
   final double cost;
   final String description;
@@ -32,6 +32,7 @@ class Dish {
     return Dish(
       id: map['id'] as int?,
       name: map['name'] as String,
+      // num accepts either numeric type; `as double` throws if the driver hands back an int.
       cost: (map['cost'] as num).toDouble(),
       description: map['description'] as String,
       image: map['image'] as String,
@@ -53,11 +54,14 @@ class OrderPlan {
     required this.items,
   });
 
-  /// Sum of the chosen dishes; kept at or below targetCost.
+  /// Sum of the chosen dishes. The plan picker refuses any selection that would
+  /// exceed targetCost; the model itself does not enforce the ceiling.
   double get total => items.fold(0.0, (sum, item) => sum + item.cost);
 }
 
 /// Format a date the same way it is stored in the database (yyyy-MM-dd).
+/// Zero padding matters: the plan list sorts on this text, so it has to sort
+/// in the same order as the dates themselves.
 String formatDate(DateTime date) {
   final month = date.month.toString().padLeft(2, '0');
   final day = date.day.toString().padLeft(2, '0');

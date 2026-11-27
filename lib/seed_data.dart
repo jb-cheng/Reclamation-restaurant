@@ -3,6 +3,7 @@ import 'dish.dart';
 /// Starting menu seeded into the database on first launch.
 /// Dishes and flavour text are from Arknights "Tales Within the Sand"
 /// (Reclamation Algorithm) provisions; costs are made up for the assignment.
+/// The \n inside each description becomes a line break in the menu card.
 const List<Dish> seedFoods = [
   Dish(
     name: 'Crab Porridge',

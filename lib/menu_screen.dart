@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'db_helper.dart';
-import 'new_dish_screen.dart';
 import 'dish.dart';
+import 'new_dish_screen.dart';
 import 'theme.dart';
 
 /// Menu items screen: the seeded menu of dishes with their costs.
@@ -27,6 +27,8 @@ class _MenuScreenState extends State<MenuScreen> {
   // Read the menu from the database and refresh the list.
   Future<void> _load() async {
     final foods = await DbHelper.instance.getFoods();
+    // The screen may have been closed while the query ran. Calling setState on a
+    // disposed State throws, so bail out instead.
     if (!mounted) return;
     setState(() {
       _foods = foods;
@@ -35,6 +37,8 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   Future<void> _openFoodForm({Dish? food}) async {
+    // push completes with whatever the form passes to pop. Backing out without
+    // saving gives null, so only an explicit true triggers a reload.
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => NewDishScreen(food: food)),
@@ -45,6 +49,7 @@ class _MenuScreenState extends State<MenuScreen> {
   Future<void> _confirmDelete(Dish food) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      // Pop with the dialog's own context so the dialog route closes, not an outer one.
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete dish?'),
         content: Text('${food.name} will be removed from the menu.'),
@@ -142,12 +147,14 @@ class _MenuScreenState extends State<MenuScreen> {
 
   Widget _buildList() {
     return ListView.builder(
+      // Bottom gap keeps the extended FAB from covering the last card.
       padding: const EdgeInsets.only(top: 4, bottom: 140),
       itemCount: _foods.length,
       itemBuilder: (context, index) {
         final food = _foods[index];
         return Card(
           child: InkWell(
+            // Same radius as the card theme, so the ripple is not square.
             borderRadius: BorderRadius.circular(14),
             onTap: () => _openFoodForm(food: food),
             onLongPress: () => _confirmDelete(food),

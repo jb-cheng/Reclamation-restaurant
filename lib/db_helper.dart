@@ -18,6 +18,7 @@ class DbHelper {
   /// Open the database once, then reuse the same connection.
   Future<Database> get database async {
     if (_db != null) return _db!;
+    // getDatabasesPath is the app's private database directory on the device.
     final path = join(await getDatabasesPath(), _dbName);
     _db = await openDatabase(
       path,
@@ -28,12 +29,15 @@ class DbHelper {
     return _db!;
   }
 
-  // Enable foreign keys so deleting a plan or dish also clears its link rows.
+  // SQLite ignores foreign keys unless this pragma is set, and it has to be set
+  // on every connection. With it on, deleting a plan or dish clears its link rows.
   Future<void> _onConfigure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
-  // Create the three tables and seed the starting menu (runs once, on install).
+  // Create the three tables and seed the starting menu. This runs only when the
+  // database file does not exist yet, so editing seedFoods later has no effect on
+  // an existing install: reinstall the app, or raise _dbVersion and migrate.
   Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
       CREATE TABLE food_items (
@@ -51,6 +55,8 @@ class DbHelper {
         target_cost REAL NOT NULL
       )
     ''');
+    // Link table, one row per dish chosen for a plan. The same dish can appear in
+    // many plans, so the choices cannot live in either of the two tables above.
     await db.execute('''
       CREATE TABLE order_plan_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,6 +67,8 @@ class DbHelper {
       )
     ''');
     for (final food in seedFoods) {
+      // `..remove('id')` is a Dart cascade: it drops the null id from the map so
+      // AUTOINCREMENT assigns one, and still returns the map for the insert.
       await db.insert('food_items', food.toMap()..remove('id'));
     }
   }
@@ -81,6 +89,7 @@ class DbHelper {
 
   Future<int> updateFood(Dish food) async {
     final db = await database;
+    // The ? placeholder binds the id as a value, so it is never parsed as SQL.
     return db.update('food_items', food.toMap(),
         where: 'id = ?', whereArgs: [food.id]);
   }
@@ -120,6 +129,8 @@ class DbHelper {
         where: 'id = ?',
         whereArgs: [plan.id],
       );
+      // Clear the old selection and re-insert the new one, rather than working
+      // out which dishes were added and removed.
       await txn.delete('order_plan_items',
           where: 'plan_id = ?', whereArgs: [plan.id]);
       for (final item in plan.items) {
@@ -140,6 +151,8 @@ class DbHelper {
   /// All plans, newest date first.
   Future<List<OrderPlan>> getPlans() async {
     final db = await database;
+    // date is yyyy-MM-dd text, so sorting it DESC also sorts it newest first.
+    // id DESC breaks ties between plans saved for the same date.
     final rows = await db.query('order_plans', orderBy: 'date DESC, id DESC');
     final plans = <OrderPlan>[];
     for (final row in rows) {
@@ -159,6 +172,7 @@ class DbHelper {
 
   // Attach the chosen dishes to a plan row by joining the link table.
   Future<OrderPlan> _planFromRow(Database db, Map<String, Object?> row) async {
+    // rawQuery because db.query cannot express a join.
     final itemRows = await db.rawQuery('''
       SELECT f.* FROM food_items f
       INNER JOIN order_plan_items oi ON f.id = oi.food_id

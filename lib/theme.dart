@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-// Reclamation palette: acid lime-yellow on desert charcoal, taken from the
-// Reclamation Algorithm key art. Kept in one place so every screen matches.
+// Palette
 const Color kLime = Color(0xFFCDDC39); // signature greenish-yellow accent
 const Color kCharcoal = Color(0xFF15161A); // page background
 const Color kSurface = Color(0xFF212228); // cards
@@ -14,6 +13,7 @@ const Color kOk = Color(0xFF9CCC65); // within budget
 
 /// Build the app-wide dark theme from the palette above.
 ThemeData buildTheme() {
+  // Widgets that are not styled by hand fall back to these scheme colours.
   const scheme = ColorScheme.dark(
     primary: kLime,
     onPrimary: kInk,
@@ -27,6 +27,8 @@ ThemeData buildTheme() {
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: kCharcoal,
+    // Each block below restyles every widget of that type across the app, which
+    // is why the screens rarely set colours or shapes themselves.
     appBarTheme: const AppBarThemeData(
       backgroundColor: kCharcoal,
       foregroundColor: kLime,
@@ -43,6 +45,7 @@ ThemeData buildTheme() {
       color: kSurface,
       elevation: 0,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      // Screens that clip a ripple to the card use this same radius.
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -79,6 +82,8 @@ ThemeData buildTheme() {
       hintStyle: const TextStyle(color: kMuted),
     ),
     checkboxTheme: CheckboxThemeData(
+      // resolveWith is called with the widget's current states. An unchecked box
+      // is filled transparent, so only its border shows against the dark card.
       fillColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected) ? kLime : Colors.transparent,
       ),

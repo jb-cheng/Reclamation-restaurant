@@ -1,3 +1,5 @@
+// material_ui republishes Flutter's Material library, so it supplies the same
+// widgets as package:flutter/material.dart (Scaffold, AppBar, TextField, ...).
 import 'package:material_ui/material_ui.dart';
 
 import 'plans_screen.dart';

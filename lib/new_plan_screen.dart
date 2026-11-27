@@ -18,7 +18,7 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
   final _targetController = TextEditingController();
   DateTime? _date;
   List<Dish> _foods = [];
-  final Set<int> _selected = {}; // ids of the chosen dishes
+  final Set<int> _selected = {}; // chosen dish ids: fast lookup, no duplicates
   bool _loading = true;
   String? _targetError;
 
@@ -44,13 +44,15 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
 
   Future<void> _load() async {
     final foods = await DbHelper.instance.getFoods();
-    if (!mounted) return;
+    if (!mounted) return; // screen closed while the query ran
     setState(() {
       _foods = foods;
       _loading = false;
     });
   }
 
+  // Read the target straight from the field on every build, so the budget bar
+  // follows typing. Unparsable or empty text counts as 0.
   double get _target => double.tryParse(_targetController.text.trim()) ?? 0;
 
   double get _total {
@@ -87,6 +89,8 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
                 'Over budget: ${food.name} (${formatCost(food.cost)}) would exceed ${formatCost(_target)}.'),
           ),
         );
+        // Returning without adding leaves the box unchecked: the tile reads its
+        // value from _selected, it does not keep state of its own.
         return;
       }
       _selected.add(id);
@@ -136,6 +140,7 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
                 Expanded(child: _buildFoodPicker()),
               ],
             ),
+      // bottomNavigationBar pins Save under the list and above the keyboard.
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -156,6 +161,8 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
           TextField(
             controller: _targetController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            // The controller already stores the text. This empty setState only
+            // asks for a rebuild so the budget bar and Save button react.
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: 'Target cost per day',
@@ -195,7 +202,11 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
   Widget _buildBudgetBar() {
     final target = _target;
     final total = _total;
+    // _toggle blocks over-budget picks, so this turns red when the target is
+    // lowered after picking, or when an edited plan already exceeds its target.
     final over = total > target && target > 0;
+    // Clamp at 1.0 to keep the bar inside its track, and guard target > 0 so the
+    // division cannot produce NaN or infinity.
     final double frac = target > 0 ? (total / target).clamp(0.0, 1.0).toDouble() : 0.0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -250,6 +261,7 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
                   color: kText, fontWeight: FontWeight.w600, fontSize: 14.5)),
           subtitle: Text(formatCost(food.cost),
               style: const TextStyle(color: kLime, fontWeight: FontWeight.w700)),
+          // secondary is the tile's trailing slot, used here for the dish icon.
           secondary: SizedBox(
             width: 44,
             height: 44,

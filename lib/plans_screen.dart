@@ -21,6 +21,8 @@ class _PlansScreenState extends State<PlansScreen> {
   bool _loading = true;
 
   DateTime? _queryDate;
+  // _queried separates "no search yet" from "searched and found nothing". Both
+  // have a null _queryResult, but only the second one shows the not-found panel.
   bool _queried = false;
   OrderPlan? _queryResult;
 
@@ -32,7 +34,7 @@ class _PlansScreenState extends State<PlansScreen> {
 
   Future<void> _load() async {
     final plans = await DbHelper.instance.getPlans();
-    if (!mounted) return;
+    if (!mounted) return; // screen closed while the query ran
     setState(() {
       _plans = plans;
       _loading = false;
@@ -74,21 +76,15 @@ class _PlansScreenState extends State<PlansScreen> {
     });
   }
 
-  Future<void> _newPlan() async {
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => const NewPlanScreen()),
-    );
-    if (saved == true) _load();
-  }
-
-  Future<void> _editPlan(OrderPlan plan) async {
+  Future<void> _openPlanForm({OrderPlan? plan}) async {
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => NewPlanScreen(plan: plan)),
     );
     if (saved == true) {
       _load();
+      // The search result is a separate copy of the plan, so refresh it too.
+      // A new plan can also be the one the current query was looking for.
       if (_queried) _runQuery();
     }
   }
@@ -115,6 +111,7 @@ class _PlansScreenState extends State<PlansScreen> {
     if (confirmed == true) {
       await DbHelper.instance.deletePlan(plan.id!);
       _load();
+      // Otherwise the found card would still show the plan just deleted.
       if (_queried) _runQuery();
     }
   }
@@ -149,6 +146,7 @@ class _PlansScreenState extends State<PlansScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
+              // Bottom gap keeps the extended FAB from covering the last card.
               padding: const EdgeInsets.only(bottom: 140),
               children: [
                 _buildQueryBox(),
@@ -159,20 +157,24 @@ class _PlansScreenState extends State<PlansScreen> {
                           color: kMuted, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
                 ),
                 if (_plans.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(
-                        child: Text('No saved plans yet.', style: TextStyle(color: kMuted))),
-                  )
+                  _buildEmpty()
                 else
                   ..._plans.map((plan) => _buildPlanCard(plan)),
               ],
             ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _newPlan,
+        onPressed: () => _openPlanForm(),
         icon: const Icon(Icons.add),
         label: const Text('New plan'),
       ),
+    );
+  }
+
+  Widget _buildEmpty() {
+    return const Padding(
+      padding: EdgeInsets.all(24),
+      child: Center(
+          child: Text('No saved plans yet.', style: TextStyle(color: kMuted))),
     );
   }
 
@@ -195,6 +197,8 @@ class _PlansScreenState extends State<PlansScreen> {
                 ),
                 TextButton(
                   onPressed: (_queryDate == null && !_queried) ? null : _clearQuery,
+                  // Strip the default padding and minimum size so the button sits
+                  // in the header row instead of stretching it.
                   style: TextButton.styleFrom(
                     foregroundColor: kDanger,
                     visualDensity: VisualDensity.compact,
@@ -270,8 +274,12 @@ class _PlansScreenState extends State<PlansScreen> {
   }
 
   Widget _buildPlanCard(OrderPlan plan, {bool highlight = false}) {
+    // Totals are recomputed from the current menu, so raising a dish cost later
+    // can push an already saved plan over its target.
     final over = plan.total > plan.targetCost;
     return Card(
+      // The highlighted copy sits inside the query card, which already provides
+      // the outer margin. A border marks it instead of extra spacing.
       margin: highlight ? EdgeInsets.zero : null,
       shape: highlight
           ? RoundedRectangleBorder(
@@ -296,7 +304,7 @@ class _PlansScreenState extends State<PlansScreen> {
                   tooltip: 'Edit plan',
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.edit, size: 20, color: kMuted),
-                  onPressed: () => _editPlan(plan),
+                  onPressed: () => _openPlanForm(plan: plan),
                 ),
                 IconButton(
                   tooltip: 'Delete plan',
