@@ -82,7 +82,7 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
   void _toggle(Dish food, bool? checked) {
     final id = food.id!;
     if (checked == true) {
-      if (_total + food.cost > _target) {
+      if (overBudget(_total + food.cost, _target)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -101,7 +101,7 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
   }
 
   bool get _canSave =>
-      _date != null && _target > 0 && _selected.isNotEmpty && _total <= _target;
+      _date != null && _target > 0 && _selected.isNotEmpty && !overBudget(_total, _target);
 
   Future<void> _save() async {
     final target = double.tryParse(_targetController.text.trim());
@@ -204,7 +204,7 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
     final total = _total;
     // _toggle blocks over-budget picks, so this turns red when the target is
     // lowered after picking, or when an edited plan already exceeds its target.
-    final over = total > target && target > 0;
+    final over = overBudget(total, target) && target > 0;
     // Clamp at 1.0 to keep the bar inside its track, and guard target > 0 so the
     // division cannot produce NaN or infinity.
     final double frac = target > 0 ? (total / target).clamp(0.0, 1.0).toDouble() : 0.0;

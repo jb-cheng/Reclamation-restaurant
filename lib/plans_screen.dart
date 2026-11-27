@@ -121,6 +121,9 @@ class _PlansScreenState extends State<PlansScreen> {
       context,
       MaterialPageRoute(builder: (_) => const MenuScreen()),
     );
+    // The menu pops without a saved flag, so reload in case dish costs changed.
+    _load();
+    if (_queried) _runQuery();
   }
 
   @override
@@ -276,7 +279,7 @@ class _PlansScreenState extends State<PlansScreen> {
   Widget _buildPlanCard(OrderPlan plan, {bool highlight = false}) {
     // Totals are recomputed from the current menu, so raising a dish cost later
     // can push an already saved plan over its target.
-    final over = plan.total > plan.targetCost;
+    final over = overBudget(plan.total, plan.targetCost);
     return Card(
       // The highlighted copy sits inside the query card, which already provides
       // the outer margin. A border marks it instead of extra spacing.

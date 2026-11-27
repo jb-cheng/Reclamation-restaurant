@@ -70,3 +70,7 @@ String formatDate(DateTime date) {
 
 /// Money label used across the UI.
 String formatCost(double value) => '\$${value.toStringAsFixed(2)}';
+
+/// Budget check in whole cents: doubles put 0.10 + 0.20 just above 0.30.
+bool overBudget(double total, double target) =>
+    (total * 100).round() > (target * 100).round();
