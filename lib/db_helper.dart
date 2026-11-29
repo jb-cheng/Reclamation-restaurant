@@ -161,11 +161,14 @@ class DbHelper {
     return plans;
   }
 
-  /// The most recent plan saved for a date, or null if none exists.
-  Future<OrderPlan?> getPlanByDate(String date) async {
+  /// The newest plan on a date, or null; excludeId skips a plan being edited.
+  Future<OrderPlan?> getPlanByDate(String date, {int? excludeId}) async {
     final db = await database;
     final rows = await db.query('order_plans',
-        where: 'date = ?', whereArgs: [date], orderBy: 'id DESC', limit: 1);
+        where: excludeId == null ? 'date = ?' : 'date = ? AND id != ?',
+        whereArgs: excludeId == null ? [date] : [date, excludeId],
+        orderBy: 'id DESC',
+        limit: 1);
     if (rows.isEmpty) return null;
     return _planFromRow(db, rows.first);
   }

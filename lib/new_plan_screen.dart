@@ -110,10 +110,22 @@ class _NewPlanScreenState extends State<NewPlanScreen> {
     });
     if (_targetError != null || _date == null || _selected.isEmpty) return;
 
+    final date = formatDate(_date!);
+    // One plan per date; excludeId lets an edit keep the date it already owns.
+    final clash =
+        await DbHelper.instance.getPlanByDate(date, excludeId: widget.plan?.id);
+    if (!mounted) return;
+    if (clash != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$date already has a plan. Edit or delete it first.')),
+      );
+      return;
+    }
+
     final items = _foods.where((f) => _selected.contains(f.id)).toList();
     final plan = OrderPlan(
       id: widget.plan?.id,
-      date: formatDate(_date!),
+      date: date,
       targetCost: target!,
       items: items,
     );
